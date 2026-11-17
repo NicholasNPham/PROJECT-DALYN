@@ -68,18 +68,17 @@ Design choices worth knowing:
 
 ## 4. Results
 
-From a dry run on 6 Oct 2026 against the test case management system,
-stopping before Save:
+First two weeks in production (12–23 Oct 2026), filing into the live case
+management system:
 
 | Measure | Result |
 |---|---|
-| Emails handled end to end with no person | 18 of 25 (72%) |
-| Emails sent to review | 7 of 25 (28%): 3 forwarded with no file, 2 cases missing from the test system, 1 non-PDF, 1 defendant mismatch |
-| Attachments matched to a specific rule | 30 of 39 (77%) |
-| Attachments with no rule, filed for review on the right case | 8 of 39 (21%) |
-| Case number problems | 0 of 39 |
-| Uploads that reached Save | 35 of 38 (92%), all 3 failures expected |
-| New county formats: case number read correctly | 4 of 4 |
+| Emails filed with no person | 5,119 of 5,982 (85.6%): 82.7% in week 1, 87.7% in week 2 |
+| Daily volume | About 600 emails a day; peak 1,111 on Mon 19 Oct, the best day at 91.6% filed |
+| Attachments uploaded automatically | 6,221 of 7,169 (86.8%) |
+| Attachments typed by a specific rule | 5,641; the other 580 were uploaded to the right case and marked for staff to review the type |
+| Type-matching accuracy on uploaded attachments | 87.5% in week 1, 92.9% in week 2 |
+| Emails left for a person | 839 (14.0%), each left in the Inbox with a label explaining why |
 
 ## 5. How to run it
 
