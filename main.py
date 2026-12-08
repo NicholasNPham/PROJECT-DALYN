@@ -1252,6 +1252,61 @@ def _watch(config: dict, limit: int | None, interval: int, hours: WorkingHours |
         return EXIT_OK
 
 
+def _disable_quickedit() -> None:
+    """Turn off QuickEdit in the console window DALYN is running in.
+
+    With QuickEdit on, one click in the console starts a text selection, and
+    Windows holds every write to the console until the selection ends. The
+    logger writes to the console on nearly every step, so the whole run stops
+    on that write. On 7 Dec 2026 the watch sat at the start of a pass from
+    8:12 AM to 1:44 PM this way, with nothing in the log, until Ctrl+C ended
+    the selection.
+
+    Does nothing off Windows, or when there is no console (Task Scheduler with
+    no window, or input redirected). A failure here is logged and ignored: a
+    console that can freeze is no reason to refuse to run.
+    """
+    if sys.platform != "win32":
+        return
+
+    import ctypes
+    from ctypes import wintypes
+
+    std_input_handle = -10
+    enable_quick_edit_mode = 0x0040
+    # Windows ignores a change to the QuickEdit bit unless this flag is set too.
+    enable_extended_flags = 0x0080
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetStdHandle.argtypes = [wintypes.DWORD]
+    kernel32.GetStdHandle.restype = wintypes.HANDLE
+    kernel32.GetConsoleMode.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    kernel32.GetConsoleMode.restype = wintypes.BOOL
+    kernel32.SetConsoleMode.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.SetConsoleMode.restype = wintypes.BOOL
+
+    handle = kernel32.GetStdHandle(wintypes.DWORD(std_input_handle & 0xFFFFFFFF))
+    mode = wintypes.DWORD()
+    if not handle or not kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+        # No console attached to input, so there is nothing to click.
+        logger.debug("No console input, QuickEdit left alone")
+        return
+
+    if not mode.value & enable_quick_edit_mode:
+        logger.debug("QuickEdit already off")
+        return
+
+    new_mode = (mode.value & ~enable_quick_edit_mode) | enable_extended_flags
+    if kernel32.SetConsoleMode(handle, new_mode):
+        logger.info("Turned off QuickEdit so a click in this window cannot pause DALYN")
+    else:
+        logger.warning(
+            "Could not turn off QuickEdit (Windows error %s). A click in this window "
+            "will pause DALYN until Esc or Enter is pressed.",
+            ctypes.get_last_error(),
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="One DALYN pass over config.source_folder of each enabled mailbox."
@@ -1298,6 +1353,7 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_CONFIG_PROBLEM
 
     setup_logging(config["paths"]["logs"])
+    _disable_quickedit()
     _apply_review_pair(config)
 
     if (PLS_RVW_TYPE, PLS_RVW_SUBTYPE) != ("PLS RVW", "PLS RVW"):
